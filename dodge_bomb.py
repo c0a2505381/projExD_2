@@ -1,3 +1,4 @@
+import math
 import os
 import random
 import sys
@@ -68,6 +69,27 @@ def init_bb_imgs() -> tuple[list[pg.Surface], list[int]]:
     return bb_imgs, bb_accs
 
 
+def calc_orientation(
+    org: pg.Rect,
+    dst: pg.Rect,
+    current_xy: tuple[float, float],
+) -> tuple[float, float]:
+    """
+    爆弾から見たこうかとんの方向ベクトルを計算して返す
+    引数1 org：爆弾Rect
+    引数2 dst：こうかとんRect
+    引数3 current_xy：現在の移動方向ベクトル
+    戻り値：正規化後の移動方向ベクトル（距離が300未満の場合はcurrent_xy）
+    """
+    dx = dst.centerx - org.centerx
+    dy = dst.centery - org.centery
+    norm = math.hypot(dx, dy)
+    if norm < 300:  # 距離が300未満なら慣性で直前の方向を維持
+        return current_xy
+    scale = math.sqrt(50) / norm  # ノルムが√50になるように正規化
+    return dx * scale, dy * scale
+
+
 def main():
     pg.display.set_caption("逃げろ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -81,7 +103,7 @@ def main():
     bb_rct = bb_img.get_rect()
     bb_rct.centerx = random.randint(0, WIDTH)
     bb_rct.centery = random.randint(0, HEIGHT)
-    vx, vy = +5, +5
+    vx, vy = +5.0, +5.0
 
     clock = pg.time.Clock()
     tmr = 0
@@ -106,7 +128,8 @@ def main():
             kk_rct.move_ip(-sum_mv[0], -sum_mv[1])
         screen.blit(kk_img, kk_rct)
 
-        # 爆弾の拡大・加速処理
+        # 爆弾の追従・拡大・加速処理
+        vx, vy = calc_orientation(bb_rct, kk_rct, (vx, vy))
         idx = min(tmr // 500, 9)
         avx = vx * bb_accs[idx]
         avy = vy * bb_accs[idx]
